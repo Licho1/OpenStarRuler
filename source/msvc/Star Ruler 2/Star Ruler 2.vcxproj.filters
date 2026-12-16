@@ -169,6 +169,9 @@
     <ClCompile Include="..\..\game\main\tick.cpp">
       <Filter>main</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\game\main\test_runner.cpp">
+      <Filter>main</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\game\mods\mod_manager.cpp">
       <Filter>mods</Filter>
     </ClCompile>
@@ -538,6 +541,9 @@
       <Filter>main</Filter>
     </ClInclude>
     <ClInclude Include="..\..\game\main\tick.h">
+      <Filter>main</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\game\main\test_runner.h">
       <Filter>main</Filter>
     </ClInclude>
     <ClInclude Include="..\..\game\mods\mod_manager.h">

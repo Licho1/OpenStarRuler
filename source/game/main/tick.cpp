@@ -1,3 +1,4 @@
+#include "main/test_runner.h"
 #include "main/tick.h"
 #include "main/input_handling.h"
 #include "main/references.h"
@@ -789,7 +790,7 @@ void tickGame() {
 	//General tick
 	tickGlobal();
 
-	if(devices.driver->getGameSpeed() > 0 && !devices.network->isClient) {
+	if(devices.driver->getGameSpeed() > 0 && !devices.network->isClient && !test::headless) {
 		autosaveTimer += realFrameLen;
 
 		auto* interval = devices.settings.engine.getSetting("dAutosaveMinutes");

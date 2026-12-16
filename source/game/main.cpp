@@ -24,6 +24,7 @@
 #include "network/init.h"
 #include "main/version.h"
 #include "render/vertexBuffer.h"
+#include "main/test_runner.h"
 #include <stdint.h>
 #ifdef __GNUC__
 #include <unistd.h>
@@ -40,8 +41,58 @@ unsigned reportVersion = 2;
 #ifdef _MSC_VER
 MINIDUMP_TYPE mdumpType = (MINIDUMP_TYPE)(MiniDumpWithProcessThreadData | MiniDumpWithIndirectlyReferencedMemory);
 
+static void printNativeStack(LPEXCEPTION_POINTERS pException) {
+	if(!pException || !pException->ContextRecord)
+		return;
+	print("Exception code 0x%08x at address %p",
+		(unsigned)pException->ExceptionRecord->ExceptionCode,
+		pException->ExceptionRecord->ExceptionAddress);
+
+	HANDLE process = GetCurrentProcess();
+	HANDLE thread = GetCurrentThread();
+	SymSetOptions(SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS | SYMOPT_LOAD_LINES);
+	SymInitialize(process, nullptr, TRUE);
+
+	CONTEXT context = *pException->ContextRecord;
+	STACKFRAME64 frame = {};
+	frame.AddrPC.Offset = context.Rip;
+	frame.AddrPC.Mode = AddrModeFlat;
+	frame.AddrFrame.Offset = context.Rbp;
+	frame.AddrFrame.Mode = AddrModeFlat;
+	frame.AddrStack.Offset = context.Rsp;
+	frame.AddrStack.Mode = AddrModeFlat;
+
+	char symBuffer[sizeof(SYMBOL_INFO) + 256];
+	for(int i = 0; i < 32; ++i) {
+		if(!StackWalk64(IMAGE_FILE_MACHINE_AMD64, process, thread, &frame, &context,
+				nullptr, SymFunctionTableAccess64, SymGetModuleBase64, nullptr))
+			break;
+		if(frame.AddrPC.Offset == 0)
+			break;
+
+		SYMBOL_INFO* sym = (SYMBOL_INFO*)symBuffer;
+		memset(symBuffer, 0, sizeof(symBuffer));
+		sym->SizeOfStruct = sizeof(SYMBOL_INFO);
+		sym->MaxNameLen = 255;
+		DWORD64 symOffset = 0;
+		const char* name = "?";
+		if(SymFromAddr(process, frame.AddrPC.Offset, &symOffset, sym))
+			name = sym->Name;
+
+		IMAGEHLP_LINE64 line = {};
+		line.SizeOfStruct = sizeof(line);
+		DWORD lineOffset = 0;
+		if(SymGetLineFromAddr64(process, frame.AddrPC.Offset, &lineOffset, &line))
+			print("  #%d %s (%s:%d)", i, name, line.FileName, (int)line.LineNumber);
+		else
+			print("  #%d %s +0x%llx", i, name, (unsigned long long)symOffset);
+	}
+	SymCleanup(process);
+}
+
 LONG WINAPI CrashCallback( LPEXCEPTION_POINTERS pException ) {
 	print("Unhandled exception in thread %d", threads::getThreadID());
+	printNativeStack(pException);
 	flushLog();
 
 	SYSTEMTIME timeStamp;
@@ -180,8 +231,32 @@ void netErrorMessage(const char* err, int code) {
 	error("Network Error: %s (%i)", err, code);
 }
 
+static bool isSwitch(const char* arg, const char* name) {
+	while(*arg == '-' || *arg == '/' || *arg == '+')
+		++arg;
+	return strcmp(arg, name) == 0;
+}
+
 int main(int argc, char** argv) {
 	std::string launchConnect, launchPassword, launchLobby;
+
+	//Options that must apply before the log file is opened
+	for(int argi = 1; argi < argc; ++argi) {
+		if(isSwitch(argv[argi], "profile") && argi + 1 < argc) {
+			setProfileRoot(getAbsolutePath(argv[argi+1]));
+		}
+		else if(isSwitch(argv[argi], "headless") || isSwitch(argv[argi], "test")) {
+			test::headless = true;
+		}
+	}
+
+#ifdef _MSC_VER
+	if(test::headless) {
+		//No error dialogs: a crash or abort must end the process
+		SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
+		_set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+	}
+#endif
 
 	//Create profile directories
 	{
@@ -677,6 +752,37 @@ int main(int argc, char** argv) {
 		else if(arg == "no-window") {
 			createWindow = false;
 		}
+		else if(arg == "profile") {
+			//Applied above, before the log opens
+			++argi;
+		}
+		else if(arg == "profile-mods-only") {
+			test::profileModsOnly = true;
+		}
+		else if(arg == "headless") {
+			test::headless = true;
+			use_sound = false;
+			use_steam = false;
+		}
+		else if(arg == "test") {
+			test::active = true;
+			test::headless = true;
+			use_sound = false;
+			use_steam = false;
+			game_state = GS_Game;
+			if(argi + 1 < argc && argv[argi+1][0] != '-')
+				test::filter = argv[++argi];
+		}
+		else if(arg == "test-timeout") {
+			++argi;
+			if(argi < argc)
+				test::testTimeout = toNumber<double>(argv[argi]);
+		}
+		else if(arg == "timeout") {
+			++argi;
+			if(argi < argc)
+				test::processTimeout = toNumber<double>(argv[argi]);
+		}
 		else if(arg == "no-sound") {
 			use_sound = false;
 		}
@@ -744,6 +850,19 @@ int main(int argc, char** argv) {
 				"--test-scripts           Compile scripts, then exit, logging any errors.\n"
 				"--monitor-scripts        Monitor scripts and run --test-scripts if changed.\n"
 				"--no-window              Run --test/monitor-scripts in console mode.\n"
+				"--headless               Create the game window hidden. No sound, Steam,\n"
+				"                         autosave, mouse capture or window flashing.\n"
+				"--profile [DIR]          Use DIR for settings, logs, saves and script cache\n"
+				"                         instead of Documents/My Games/Star Ruler 2.\n"
+				"--profile-mods-only      Load mods only from <profile>/mods.\n"
+				"--test [FILTER]          Headless: start a new game, run the script tests\n"
+				"                         (test_* functions in scripts/server/tests/) that\n"
+				"                         match FILTER, then exit. Exit code 0 = passed,\n"
+				"                         1 = failed, 2 = no tests, 3 = timeout,\n"
+				"                         4 = script compile errors.\n"
+				"--test-timeout [SEC]     Real seconds one test may run (default 120).\n"
+				"--timeout [SEC]          Real seconds before a headless run is killed\n"
+				"                         (default 600, 0 = never).\n"
 				"--no-sound               Disable the sound system from ever running.\n"
 				"--no-steam               Disable all steam functionality from running.\n"
 				"--verbose                Log more information about the game's state.\n"
@@ -757,6 +876,13 @@ int main(int argc, char** argv) {
 			error("Unhandled argument: '%s'", arg.c_str());
 		}
 	}
+
+	//--test-scripts never needs a window when headless
+	if(test::headless && game_state == GS_Test_Scripts)
+		createWindow = false;
+
+	if(test::headless)
+		test::startWatchdog();
 
 	//Initialize dumping crash data
 	if(handleCrashes)
@@ -822,7 +948,9 @@ int main(int argc, char** argv) {
 		devices.network->connect(launchConnect.substr(0, portIndex), port, launchPassword, true);
 	}
 
-	devices.render->reportErrors("Pre-init");
+	//Without a window there is no OpenGL context to ask
+	if(createWindow)
+		devices.render->reportErrors("Pre-init");
 
 	//Run the main loop
 	while(game_state != GS_Quit) {
@@ -835,6 +963,7 @@ int main(int argc, char** argv) {
 				if(!game_running)
 					initGame();
 				tickGame();
+				test::tick();
 			break;
 			case GS_Monitor_Scripts:
 				if(tickMonitor()) {
@@ -888,4 +1017,12 @@ int main(int argc, char** argv) {
 		}
 #endif
 	}
+
+	if(test::active)
+		return test::exitCode;
+	if(!createWindow && test::scriptCompileErrors > 0) {
+		print("Script compile errors: %d", (int)test::scriptCompileErrors);
+		return test::EC_ScriptErrors;
+	}
+	return 0;
 }

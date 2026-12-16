@@ -1,3 +1,4 @@
+#include "main/test_runner.h"
 #include "util/random.h"
 #include "util/threaded_loader.h"
 #include "util/name_generator.h"
@@ -345,9 +346,13 @@ bool initGlobal(bool loadGraphics, bool createWindow) {
 
 	//Add mod sources
 	print("Registering mods");
-	devices.mods.registerDirectory("mods");
+	//--profile-mods-only: use only the mods in <profile>/mods, so a test run
+	//sees exactly the mod folders it links there
+	if(!test::profileModsOnly)
+		devices.mods.registerDirectory("mods");
 	devices.mods.registerDirectory(path_join(getProfileRoot(), "mods"));
-	devices.mods.registerDirectory("../../workshop/content/282590");
+	if(!test::profileModsOnly)
+		devices.mods.registerDirectory("../../workshop/content/282590");
 
 	//Shortcut for the scene tree
 	if(devices.render)
@@ -1018,8 +1023,13 @@ void initMods(const std::vector<std::string>& mods) {
 				if(scale)
 					ui_scale = *scale;
 
-				if(!fullscreen)
+				if(!fullscreen && !test::headless)
 					fullscreen = *devices.settings.engine.getSetting("bFullscreen");
+				if(test::headless) {
+					fullscreen = false;
+					windat.hidden = true;
+					windat.verticalSync = 0;
+				}
 
 				if(fullscreen) {
 					windat.mode = os::WM_Fullscreen;
@@ -1072,7 +1082,8 @@ void initMods(const std::vector<std::string>& mods) {
 					windat.refreshRate = *refresh;
 
 				devices.driver->createWindow(windat);
-				devices.driver->setCursorLocked(cursorCapture);
+				if(!test::headless)
+					devices.driver->setCursorLocked(cursorCapture);
 				devices.driver->setWindowTitle("Star Ruler 2");
 
 				devices.render->init();

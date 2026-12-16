@@ -29,13 +29,15 @@ struct WindowData {
 	WindowMode mode;
 	std::string targetMonitor;
 	bool overrideMonitor;
+	//Create the window without ever showing it (headless runs)
+	bool hidden;
 
 	WindowData()
 	 : width(1024), height(768),
 	 redbits(8), greenbits(8), bluebits(8),
 	 alphabits(8), depthbits(8), stencilbits(8),
 	 aa_samples(4), refreshRate(0), resizable(false),
-	 verticalSync(1), mode(WM_Window), overrideMonitor(false) {}
+	 verticalSync(1), mode(WM_Window), overrideMonitor(false), hidden(false) {}
 };
 
 enum OSCallback {
