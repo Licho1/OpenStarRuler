@@ -8,6 +8,9 @@
 #include "util/format.h"
 #include "str_util.h"
 #include "files.h"
+#include "image.h"
+#include "obj/object.h"
+#include "render/driver.h"
 #include "threads.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -27,6 +30,12 @@ std::string filter = "*";
 double testTimeout = 120.0;
 double processTimeout = 600.0;
 int exitCode = EC_Passed;
+std::string screenshotDir;
+
+static threads::Mutex shotMutex;
+static std::vector<std::string> pendingShots;
+static Object* cameraFocus = nullptr;
+static double cameraDistance = 0;
 
 volatile int scriptCompileErrors = 0;
 volatile int scriptExceptions = 0;
@@ -336,7 +345,69 @@ void startWatchdog() {
 		threads::createThread(watchdog, nullptr);
 }
 
+static std::string safeFileName(const std::string& name) {
+	std::string out;
+	for(char c : name) {
+		if((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.')
+			out += c;
+		else
+			out += '_';
+	}
+	if(out.empty())
+		out = "screenshot";
+	return out;
+}
+
+void onFrameRendered() {
+	std::vector<std::string> shots;
+	{
+		threads::Lock lock(shotMutex);
+		if(pendingShots.empty())
+			return;
+		shots.swap(pendingShots);
+	}
+	if(!devices.render || devices.driver->win_width <= 0 || devices.driver->win_height <= 0)
+		return;
+
+	std::string dir = screenshotDir.empty() ? path_join(getProfileRoot(), "screenshots") : screenshotDir;
+	makeDirectory(dir);
+
+	int w = devices.driver->win_width, h = devices.driver->win_height;
+	Image* screen = devices.render->getScreen(0, 0, w, h);
+	for(auto& name : shots) {
+		std::string file = path_join(dir, safeFileName(name) + ".png");
+		if(saveImage(screen, file.c_str(), true))
+			out(format("[TEST] screenshot $1", file));
+		else
+			out(format("[TEST] could not write screenshot $1", file));
+	}
+	delete screen;
+}
+
 //Script bindings
+static void scr_testScreenshot(const std::string& name) {
+	threads::Lock lock(shotMutex);
+	pendingShots.push_back(name);
+}
+
+static void scr_testFocusCamera(Object* obj, double distance) {
+	threads::Lock lock(shotMutex);
+	if(cameraFocus)
+		cameraFocus->drop();
+	cameraFocus = obj;
+	cameraDistance = distance;
+	//The handle parameter holds a reference that we keep
+}
+
+static Object* scr_testTakeCameraFocus(double& distance) {
+	threads::Lock lock(shotMutex);
+	Object* obj = cameraFocus;
+	distance = cameraDistance;
+	cameraFocus = nullptr;
+	//The returned handle takes over our reference
+	return obj;
+}
+
 static void recordFailure(const std::string& msg) {
 	threads::Lock lock(resultMutex);
 	TestCase* tc = currentTest();
@@ -415,6 +486,12 @@ void RegisterTestBinds() {
 		doc("True when the game was started with --headless (window hidden).", "");
 	bind("string get_testFilter()", asFUNCTION(scr_testFilter))
 		doc("The --test filter.", "");
+	bind("void testScreenshot(const string& name)", asFUNCTION(scr_testScreenshot))
+		doc("Saves the screen as <name>.png after the next rendered frame.", "");
+	bind("void testFocusCamera(Object@ obj, double distance = 0)", asFUNCTION(scr_testFocusCamera))
+		doc("Asks the client to move the galaxy camera to obj. distance > 0 also sets the camera distance.", "", "");
+	bind("Object@ testTakeCameraFocus(double &out distance)", asFUNCTION(scr_testTakeCameraFocus))
+		doc("Returns and clears the request made with testFocusCamera, or null.", "", "");
 }
 
 };

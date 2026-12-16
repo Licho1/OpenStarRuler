@@ -760,6 +760,9 @@ void renderFrame(scripts::Manager* uiScript, scripts::Manager* renderScript) {
 		threads::sleep(1);
 	}
 
+	if(render)
+		test::onFrameRendered();
+
 	double render_end = devices.driver->getAccurateTime();
 	
 	devices.driver->swapBuffers(maxfps && *maxfps > 0 ? 1.0 / *maxfps : 0.0);

@@ -773,6 +773,11 @@ int main(int argc, char** argv) {
 			if(argi + 1 < argc && argv[argi+1][0] != '-')
 				test::filter = argv[++argi];
 		}
+		else if(arg == "test-screenshots") {
+			++argi;
+			if(argi < argc)
+				test::screenshotDir = getAbsolutePath(argv[argi]);
+		}
 		else if(arg == "test-timeout") {
 			++argi;
 			if(argi < argc)
@@ -860,6 +865,7 @@ int main(int argc, char** argv) {
 				"                         match FILTER, then exit. Exit code 0 = passed,\n"
 				"                         1 = failed, 2 = no tests, 3 = timeout,\n"
 				"                         4 = script compile errors.\n"
+				"--test-screenshots [DIR] Folder for testScreenshot() images.\n"
 				"--test-timeout [SEC]     Real seconds one test may run (default 120).\n"
 				"--timeout [SEC]          Real seconds before a headless run is killed\n"
 				"                         (default 600, 0 = never).\n"

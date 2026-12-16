@@ -46,6 +46,13 @@ void startWatchdog();
 //Call once per frame while the game runs. Sets game_state to GS_Quit when done.
 void tick();
 
+//Folder for testScreenshot() images (default: <profile>/screenshots)
+extern std::string screenshotDir;
+
+//Call after a frame is rendered, before the buffers are swapped.
+//Saves the screenshots that scripts requested.
+void onFrameRendered();
+
 //Script bindings (all engines)
 void RegisterTestBinds();
 
