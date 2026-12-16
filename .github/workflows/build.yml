@@ -14,7 +14,7 @@ jobs:
       BUILD_CONFIGURATION: Non-Steam Release
 
     name: Windows build
-    runs-on: windows-2022
+    runs-on: windows-2025-vs2026
 
     steps:
     - uses: actions/checkout@v7
@@ -26,7 +26,7 @@ jobs:
       working-directory: ${{env.GITHUB_WORKSPACE}}
       # Add additional options to the MSBuild command line here (like platform or verbosity level).
       # See https://docs.microsoft.com/visualstudio/msbuild/msbuild-command-line-reference
-      run: "msbuild /m \"/p:Configuration=${{env.BUILD_CONFIGURATION}}\" /p:PlatformToolset=v143 \"${{env.SOLUTION_FILE_PATH}}\""
+      run: "msbuild /m \"/p:Configuration=${{env.BUILD_CONFIGURATION}}\" \"${{env.SOLUTION_FILE_PATH}}\""
 
     - name: Pack ZIP artifact
       run: "Compress-Archive -Path bin,credits.txt,\"Star Ruler 2.exe\",COPYING,sr2.ico -DestinationPath binaries-windows.zip"
@@ -63,7 +63,7 @@ jobs:
   deploy:
     name: Deployment
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/master'
+    if: github.repository == 'OpenSRProject/OpenStarRuler' && github.ref == 'refs/heads/master'
 
     needs:
     - windows
