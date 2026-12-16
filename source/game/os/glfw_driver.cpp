@@ -70,6 +70,7 @@ public:
 
 	bool mouseOver;
 	bool canLock, shouldLock;
+	bool hidden = false;
 
 	double frameTime, gameTime, gameSpeed;
 
@@ -164,6 +165,16 @@ public:
 		glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
 		glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, false);
 
+		hidden = data.hidden;
+		if(hidden) {
+			//Never shown, never focused, not in the taskbar
+			glfwWindowHint(GLFW_VISIBLE, GL_FALSE);
+			data.mode = WM_Window;
+		}
+		else {
+			glfwWindowHint(GLFW_VISIBLE, GL_TRUE);
+		}
+
 		GLFWmonitor* monitor = nullptr;
 		if(data.mode == WM_Fullscreen) {
 			monitor = glfwGetPrimaryMonitor();
@@ -208,7 +219,7 @@ public:
 
 		window = glfwCreateWindow(data.width, data.height, "Star Ruler 2", monitor, nullptr);
 
-		if(window == nullptr)
+		if(window == nullptr && !hidden)
 			window = glfwCreateWindow(1024,768, "Star Ruler 2 - Error Creating Window", nullptr, nullptr);
 
 		if(window == nullptr) {
@@ -234,8 +245,10 @@ public:
 		glfwSetCursorEnterCallback(window, trackMouseOver);
 
 #ifdef WIN_MODE
-		HICON hSmallIcon = (HICON) LoadImage ( 0, "sr2.ico", IMAGE_ICON, 32, 32, LR_LOADFROMFILE | LR_DEFAULTCOLOR );
-		SendMessage ( GetActiveWindow(), WM_SETICON, ICON_SMALL, (long)hSmallIcon );
+		if(!hidden) {
+			HICON hSmallIcon = (HICON) LoadImage ( 0, "sr2.ico", IMAGE_ICON, 32, 32, LR_LOADFROMFILE | LR_DEFAULTCOLOR );
+			SendMessage ( GetActiveWindow(), WM_SETICON, ICON_SMALL, (long)hSmallIcon );
+		}
 #endif
 	}
 
@@ -283,6 +296,8 @@ public:
 	}
 
 	void flashWindow() override {
+		if(hidden)
+			return;
 		glfwFlashWindow(window);
 	}
 	
@@ -291,6 +306,8 @@ public:
 	}
 
 	void setClipboard(const std::string& text) {
+		if(hidden)
+			return;
 		glfwSetClipboardString(window, text.c_str());
 	}
 
@@ -331,6 +348,8 @@ public:
 	}
 
 	void setMousePos(int x, int y) {
+		if(hidden)
+			return;
 		glfwSetCursorPos(window, x,y);
 	}
 
@@ -339,6 +358,8 @@ public:
 	}
 
 	void setCursorLocked(bool locked) {
+		if(hidden)
+			return;
 		if(canLock == locked)
 			return;
 		canLock = locked;
@@ -351,6 +372,8 @@ public:
 	}
 	
 	void setCursorShouldLock(bool locked) {
+		if(hidden)
+			return;
 		if(shouldLock == locked)
 			return;
 		shouldLock = locked;
@@ -456,7 +479,10 @@ public:
 	}
 
 	void closeWindow() {
+		if(!window)
+			return;
 		glfwDestroyWindow(window);
+		window = nullptr;
 	}
 };
 

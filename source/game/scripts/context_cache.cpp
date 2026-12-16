@@ -1,3 +1,4 @@
+#include "main/test_runner.h"
 #include "context_cache.h"
 #include "main/logging.h"
 #include "compat/misc.h"
@@ -187,6 +188,7 @@ threads::Mutex errMtx;
 std::unordered_set<std::string> printedErrors;
 
 void excCallback(asIScriptContext* context) {
+	++test::scriptExceptions;
 	std::string errMsg;
 	errMsg += "Script Exception: ";
 	errMsg += context->GetExceptionString();

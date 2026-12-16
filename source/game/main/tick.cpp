@@ -1,3 +1,4 @@
+#include "main/test_runner.h"
 #include "main/tick.h"
 #include "main/input_handling.h"
 #include "main/references.h"
@@ -759,6 +760,9 @@ void renderFrame(scripts::Manager* uiScript, scripts::Manager* renderScript) {
 		threads::sleep(1);
 	}
 
+	if(render)
+		test::onFrameRendered();
+
 	double render_end = devices.driver->getAccurateTime();
 	
 	devices.driver->swapBuffers(maxfps && *maxfps > 0 ? 1.0 / *maxfps : 0.0);
@@ -789,7 +793,7 @@ void tickGame() {
 	//General tick
 	tickGlobal();
 
-	if(devices.driver->getGameSpeed() > 0 && !devices.network->isClient) {
+	if(devices.driver->getGameSpeed() > 0 && !devices.network->isClient && !test::headless) {
 		autosaveTimer += realFrameLen;
 
 		auto* interval = devices.settings.engine.getSetting("dAutosaveMinutes");

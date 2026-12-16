@@ -51,6 +51,9 @@ std::string getDirname(const std::string& filename);
 //Get the root directory for storing profile data
 std::string getProfileRoot();
 
+//Use another directory as profile root (empty string restores the default)
+void setProfileRoot(const std::string& path);
+
 //Get the name of a temporary file
 std::string getTemporaryFile();
 

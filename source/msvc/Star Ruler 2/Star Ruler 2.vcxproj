@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug Scripts|x64">
@@ -140,7 +140,7 @@
       <InlineFunctionExpansion>AnySuitable</InlineFunctionExpansion>
     </ClCompile>
     <Link>
-      <GenerateDebugInformation>false</GenerateDebugInformation>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
       <AdditionalLibraryDirectories>..\..\lib\win64\</AdditionalLibraryDirectories>
@@ -170,6 +170,7 @@
     <ClCompile Include="..\..\game\main\references.cpp" />
     <ClCompile Include="..\..\game\main\save_load.cpp" />
     <ClCompile Include="..\..\game\main\tick.cpp" />
+    <ClCompile Include="..\..\game\main\test_runner.cpp" />
     <ClCompile Include="..\..\game\mods\mod_manager.cpp" />
     <ClCompile Include="..\..\game\network\network_manager.cpp" />
     <ClCompile Include="..\..\game\obj\blueprint.cpp" />
@@ -295,6 +296,7 @@
     <ClInclude Include="..\..\game\main\references.h" />
     <ClInclude Include="..\..\game\main\save_load.h" />
     <ClInclude Include="..\..\game\main\tick.h" />
+    <ClInclude Include="..\..\game\main\test_runner.h" />
     <ClInclude Include="..\..\game\main\version.h" />
     <ClInclude Include="..\..\game\memory\AllocOnlyPool.h" />
     <ClInclude Include="..\..\game\memory\MemoryPool.h" />
