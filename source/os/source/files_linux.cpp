@@ -103,7 +103,15 @@ void makeDirectory(const std::string& path) {
 	mkdir(path.c_str(), S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH);
 }
 
+static std::string profileRootOverride;
+
+void setProfileRoot(const std::string& path) {
+	profileRootOverride = path;
+}
+
 std::string getProfileRoot() {
+	if(!profileRootOverride.empty())
+		return profileRootOverride;
 	std::string path = getenv("HOME");
 	path = path_join(path, ".starruler2");
 	return path;

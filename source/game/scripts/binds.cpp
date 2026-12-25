@@ -1,6 +1,7 @@
 #include "binds.h"
 #include "script_components.h"
 #include "main/references.h"
+#include "main/test_runner.h"
 
 namespace scripts {
 
@@ -35,6 +36,7 @@ void RegisterServerSideBinds(bool shadow) {
 	RegisterScriptHooks();
 	RegisterJSONBinds();
 	RegisterProfileBinds();
+	test::RegisterTestBinds();
 }
 
 void RegisterClientSideBinds(bool menu) {
@@ -71,6 +73,7 @@ void RegisterClientSideBinds(bool menu) {
 	RegisterJSONBinds();
 	RegisterWebBinds();
 	RegisterIRCBinds();
+	test::RegisterTestBinds();
 }
 
 void RegisterServerBinds(asIScriptEngine* engine) {
