@@ -126,8 +126,16 @@ LONG WINAPI CrashCallback( LPEXCEPTION_POINTERS pException ) {
 	return EXCEPTION_CONTINUE_SEARCH;
 }
 
+//Windows ends the process after heap corruption without calling the unhandled exception filter.
+static LONG WINAPI HeapCorruptionCallback(LPEXCEPTION_POINTERS pException) {
+	if(pException->ExceptionRecord->ExceptionCode == 0xC0000374)
+		CrashCallback(pException);
+	return EXCEPTION_CONTINUE_SEARCH;
+}
+
 void initCrashDump() {
 	SetUnhandledExceptionFilter(CrashCallback);
+	AddVectoredExceptionHandler(1, HeapCorruptionCallback);
 }
 #else
 	#include "dump_lin.h"

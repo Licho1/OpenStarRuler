@@ -118,7 +118,7 @@ namespace render {
 		step.indexOffset = 0;
 
 		if(step.shaderCache) {
-			memcpy(pNextShaderBuffer, step.shaderCache, (prevBuffer - step.shaderCache) * sizeof(float));
+			memmove(pNextShaderBuffer, step.shaderCache, (prevBuffer - step.shaderCache) * sizeof(float));
 			auto count = prevBuffer - step.shaderCache;
 			step.shaderCache = pNextShaderBuffer;
 			pNextShaderBuffer += count;

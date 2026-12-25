@@ -3491,7 +3491,8 @@ DamageEventStatus Subsystem::damage(DamageEvent& event, const vec2u& position) c
 
 	if(!hookClasses.empty()) {
 		SubsystemEvent evt;
-		evt.obj = event.obj;
+		//The hook data belongs to the damaged object, not to the attacker
+		evt.obj = event.target;
 		evt.subsystem = this;
 		evt.design = inDesign;
 		evt.blueprint = nullptr;
@@ -3550,7 +3551,8 @@ DamageEventStatus Subsystem::globalDamage(DamageEvent& event, vec2u& position, v
 
 	if(!hookClasses.empty()) {
 		SubsystemEvent evt;
-		evt.obj = event.obj;
+		//The hook data belongs to the damaged object, not to the attacker
+		evt.obj = event.target;
 		evt.subsystem = this;
 		evt.design = inDesign;
 		evt.blueprint = nullptr;
