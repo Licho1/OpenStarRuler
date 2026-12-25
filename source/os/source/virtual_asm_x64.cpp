@@ -588,9 +588,18 @@ void Processor::jump(JumpType type, volatile byte* dest) {
 	if(offset >= CHAR_MIN && offset <= CHAR_MAX)
 		*this << shortJumpCodes[type] << (char)offset;
 	else if (offset > INT_MAX || offset < INT_MIN) {
+		//The far jump goes through a register and has no conditional form, so skip it when the condition is false.
+		//The jump types are in pairs of a condition and its opposite, which differ in the lowest bit.
+		void* skip = 0;
+		if(type != Jump)
+			skip = prep_short_jump((JumpType)(type ^ 1));
+
 		Register reg(*this, R11, sizeof(void*));
 		reg = (void*)dest;
 		jump(reg);
+
+		if(skip)
+			end_short_jump(skip);
 	}
 	else if(type == Jump)
 		*this << longJumpCodes[Jump] << (int)(offset-3); //Long jump is 3 bytes larger, jump is from the end of the full opcode
