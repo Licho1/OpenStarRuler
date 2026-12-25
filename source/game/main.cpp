@@ -128,7 +128,9 @@ LONG WINAPI CrashCallback( LPEXCEPTION_POINTERS pException ) {
 
 //Windows ends the process after heap corruption without calling the unhandled exception filter.
 static LONG WINAPI HeapCorruptionCallback(LPEXCEPTION_POINTERS pException) {
-	if(pException->ExceptionRecord->ExceptionCode == 0xC0000374)
+	//Writing the dump uses the damaged heap and can raise the same exception again
+	static volatile LONG handled = 0;
+	if(pException->ExceptionRecord->ExceptionCode == 0xC0000374 && InterlockedExchange(&handled, 1) == 0)
 		CrashCallback(pException);
 	return EXCEPTION_CONTINUE_SEARCH;
 }
