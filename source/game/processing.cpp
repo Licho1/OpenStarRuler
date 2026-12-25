@@ -19,7 +19,7 @@ threads::threadreturn threadcall messageProcess(void* data);
 threads::threadreturn threadcall empireMessageProcess(void* data);
 
 int threadCount = 0;
-bool stopProcessing = false, pauseProcessing = false, pauseMessageHandlers = false;
+bool stopProcessing = false, stopMessageHandlers = false, pauseProcessing = false, pauseMessageHandlers = false;
 threads::Signal threadsActive, msgHandlersActive;
 
 threads::Mutex actionLock;
@@ -79,6 +79,7 @@ void start(unsigned threads) {
 #endif
 
 	stopProcessing = false;
+	stopMessageHandlers = false;
 	threadCount = threads;
 	threadsActive.signal(threads);
 	msgHandlersActive.signal(threads);
@@ -92,9 +93,26 @@ void start(unsigned threads) {
 	}
 }
 
+static void clearScriptThreads() {
+	if(devices.scripts.cache_server)
+		devices.scripts.cache_server->clearScriptThreads();
+	if(devices.scripts.cache_shadow)
+		devices.scripts.cache_shadow->clearScriptThreads();
+	if(devices.scripts.client)
+		devices.scripts.client->clearScriptThreads();
+}
+
 void end() {
+	//Processing threads and script threads can wait for a message to be handled,
+	//so the message handlers must keep running until those threads have stopped.
 	stopProcessing = true;
 	threadsActive.wait(0);
+	clearScriptThreads();
+
+	//A message handler can also wait for another handler, so handle all messages before stopping them
+	while(hasRemainingMessages() && !msgHandlersActive.check(0))
+		threads::idle();
+	stopMessageHandlers = true;
 	msgHandlersActive.wait(0);
 }
 
@@ -103,12 +121,7 @@ bool isRunning() {
 }
 
 void clear() {
-	if(devices.scripts.cache_server)
-		devices.scripts.cache_server->clearScriptThreads();
-	if(devices.scripts.cache_shadow)
-		devices.scripts.cache_shadow->clearScriptThreads();
-	if(devices.scripts.client)
-		devices.scripts.client->clearScriptThreads();
+	clearScriptThreads();
 	foreach(it, process_queue)
 		delete *it;
 	process_queue.clear();
@@ -252,7 +265,7 @@ threads::threadreturn threadcall messageProcess(void* data) {
 	enterSection(NS_MessageThread);
 	initNewThread();
 
-	while(!stopProcessing) {
+	while(!stopMessageHandlers) {
 		if(hasRemainingMessages()) {
 			tickRandomMessages(5);
 			threads::sleep(0);
@@ -286,7 +299,7 @@ threads::threadreturn threadcall empireMessageProcess(void* data) {
 	Empire* emp = (Empire*)data;
 	initNewThread();
 
-	while(!stopProcessing) {
+	while(!stopMessageHandlers) {
 		if(hasRemainingMessages()) {
 			if(!emp->messages.empty()) {
 				emp->processMessages();
