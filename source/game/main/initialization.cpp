@@ -1191,7 +1191,7 @@ void initMods(const std::vector<std::string>& mods) {
 			bindSubsystemMaterials();
 		} );
 
-	Loading::addTask("ResourceBinds", "Materials,Sounds,Particles", [] {
+	Loading::addTask("ResourceBinds", "Materials,Sounds,Particles,Effectors", [] {
 			bindEffectorResources();
 		} );
 	
@@ -1249,7 +1249,7 @@ void initMods(const std::vector<std::string>& mods) {
 		threads::createThread(PreloadBatch, new std::string("scripts/client"));
 	});
 
-	Loading::addTask("MenuScripts", "LocateScripts,SkinStyles,Materials,Models,Sounds,SubSystems", [] {
+	Loading::addTask("MenuScripts", "LocateScripts,SkinStyles,Materials,Models,Sounds,SubSystems,ObjComponentOffsets,Events", [] {
 			std::map<std::string, std::string> scriptfiles;
 			devices.scripts.menu = new scripts::Manager(makeJITCompiler());
 			devices.engines.menu = devices.scripts.menu->engine;
