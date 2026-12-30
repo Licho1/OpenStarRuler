@@ -35,8 +35,8 @@ void projectilesStopped();
 //The main server script tick lost this much game time, because a frame was too long
 void frameTime(double passed, double used);
 
-//The new game time. 'elapsed' is the real time since the last call, multiplied by the game speed.
-double advance(double gameTime, double elapsed);
+//The new game time. 'elapsed' is the real time since the last call.
+double advance(double gameTime, double elapsed, double speed);
 //Call after a new game or a loaded save sets the game time
 void reset(double gameTime);
 

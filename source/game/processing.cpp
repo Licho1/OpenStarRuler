@@ -1,3 +1,4 @@
+#include "main/sync_clock.h"
 #include "processing.h"
 #include "main/references.h"
 #include "threads.h"
@@ -36,6 +37,17 @@ unsigned idleObjectTickCount = 25, activeObjectTickCount = 300;
 void queueAction(Action* action) {
 	actionLock.lock();
 	process_queue.push_back(action);
+	actionLock.release();
+}
+
+//An action that has more to do later
+static void requeueAction(Action* action) {
+	actionLock.lock();
+	//The last action is taken first. The sync clock can wait for the other ones, so this one has to come after them.
+	if(sync_clock::enabled)
+		process_queue.push_front(action);
+	else
+		process_queue.push_back(action);
 	actionLock.release();
 }
 
@@ -249,7 +261,7 @@ void run(bool onlyActions) {
 		if(cur_action->run())
 			delete cur_action;
 		else
-			queueAction(cur_action);
+			requeueAction(cur_action);
 	}
 	else if(!onlyActions) {
 		double time = devices.driver->getGameTime();
@@ -354,16 +366,18 @@ threads::threadreturn threadcall process(void* data) {
 				continue;
 			}
 			else {
-				queueAction(cur_action);
+				requeueAction(cur_action);
 			}
 		}
 
 		double time = devices.driver->getGameTime();
 
 		tickRandomMessages();
-		tickRandomLock(time, activeObjectTickCount);
+		bool worked = tickRandomLock(time, activeObjectTickCount);
 
-		threads::idle();
+		//The sync clock waits for all lock groups, so take the next one at once
+		if(!worked || !sync_clock::enabled)
+			threads::idle();
 
 #ifdef PROFILE_PROCESSING
 		profileProcessing();

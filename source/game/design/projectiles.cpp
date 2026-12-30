@@ -691,6 +691,11 @@ public:
 	}
 };
 
+//Whether all projectiles of the last round are done
+bool projectileRoundDone() {
+	return !ProjectilesActive && activeProjThreads.check(0);
+}
+
 void registerProjectile(Projectile* proj) {
 	projAddLock.lock();
 	queuedProjs.push_back(proj);

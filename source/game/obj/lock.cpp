@@ -181,6 +181,9 @@ bool updateLockGlobals(double time) {
 	lastLockGlobalUpdate = time;
 
 	if(lockQueue.size() + tickingLocks != 0) {
+		//The sync clock waits for a pass at this time, so do not mark it as started
+		if(sync_clock::enabled)
+			lastLockGlobalUpdate = prevUpdate;
 		lockGlobalLock.release();
 		lockQueueLock.release();
 		return true;

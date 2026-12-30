@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <map>
 #include <vector>
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,6 +19,7 @@
 #endif
 
 extern bool objectPassRunning();
+extern bool projectileRoundDone();
 
 namespace sync_clock {
 
@@ -73,6 +75,8 @@ static double lostFrameTime = 0;
 static std::atomic<double> objectTime(-1e30), projectileTime(1e30), projectileRound(1e30);
 
 static double credit = 0;
+//Real seconds that the clock waited, for each reason
+static std::map<std::string, double> waits;
 static unsigned long long steps = 0, messageSkips = 0;
 
 static double realTime() {
@@ -147,7 +151,7 @@ static std::string waitingFor(double time) {
 	}
 	if(getLockCount() != 0 && !Object::GALAXY_CREATION && (objectTime < time || objectPassRunning()))
 		return "objects";
-	if(projectileTime < time)
+	if(projectileTime < time && !(projectileRound >= time && projectileRoundDone()))
 		return "projectiles";
 	return "";
 }
@@ -162,7 +166,7 @@ static void stuck(double time, const std::string& what) {
 	_exit(test::EC_Timeout);
 }
 
-double advance(double gameTime, double elapsed) {
+double advance(double gameTime, double elapsed, double speed) {
 	static double waitStart = 0, lastCall = 0;
 	double now = realTime();
 	//Loading and saving do not count as waiting
@@ -171,16 +175,23 @@ double advance(double gameTime, double elapsed) {
 	lastCall = now;
 
 	//Do not make up for lost real time with many fast steps
-	credit = std::min(credit + elapsed, step * 4.0);
-	if(credit < step)
+	credit = std::min(credit + elapsed * speed, step * 4.0);
+	if(credit < step) {
+		//More frames before the next step would only use up the processor
+		threads::sleep((unsigned)std::min(std::max((step - credit) / speed * 1000.0, 1.0), 20.0));
 		return gameTime;
+	}
 
 	//The main loop must go on, because it also runs the scripts of the client
 	double end = now + 0.02;
 	std::string what;
+	unsigned looks = 0;
 	while(true) {
-		what = waitingFor(gameTime);
+		double before = now;
 		now = realTime();
+		if(stats && !what.empty())
+			waits[what] += now - before;
+		what = waitingFor(gameTime);
 		if(what.empty()) {
 			//Calls between objects and empires come last. They may never stop completely, so do not wait forever.
 			if(!hasRemainingMessages())
@@ -197,7 +208,7 @@ double advance(double gameTime, double elapsed) {
 				stuck(gameTime, what);
 			return gameTime;
 		}
-		threads::sleep(0);
+		threads::sleep(++looks < 20 ? 0 : 1);
 	}
 
 	waitStart = 0;
@@ -222,6 +233,8 @@ void printStats() {
 		return;
 	print("[CLOCK] mode=%s step=%.4f steps=%llu message_skips=%llu lost_frame_time=%.1f",
 		enabled ? "sync" : "real", enabled ? step : 0.0, steps, messageSkips, lostFrameTime);
+	for(auto it = waits.begin(); it != waits.end(); ++it)
+		print("[CLOCK] waited for %s: %.1f real seconds", it->first.c_str(), it->second);
 	threads::Lock lock(partMutex);
 	for(auto it = parts.begin(); it != parts.end(); ++it) {
 		if((*it)->gaps.total != 0)

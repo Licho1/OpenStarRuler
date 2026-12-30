@@ -137,7 +137,7 @@ public:
 			if(delta > 0.5)
 				delta = 0.5;
 			if(sync_clock::enabled)
-				gameTime = sync_clock::advance(gameTime, delta * gameSpeed);
+				gameTime = sync_clock::advance(gameTime, delta, gameSpeed);
 			else
 				gameTime += delta * gameSpeed;
 		}
