@@ -161,12 +161,15 @@ bool onKeyEvent(int key, int keyaction) {
 	return true;
 }
 
+//The window library (GLFW) reports buttons 0 to 7. 3 and 4 are usually the side buttons.
+const int mouseButtonCount = 8;
+
 struct MouseKey {
 	bool pressed;
 	int pressed_time;
 
 	MouseKey() : pressed(false), pressed_time(0) {}
-} mouseButtons[3];
+} mouseButtons[mouseButtonCount];
 
 int dragging = 0;
 int pressed_x = 0, pressed_y = 0;
@@ -175,6 +178,9 @@ int tot_drag = 0;
 const int dblClickTimeout = 200;
 
 bool onMouseButton(int button, int pressed) {
+	if(button < 0 || button >= mouseButtonCount)
+		return false;
+
 	//When the mouse is being dragged at the system level, don't pass it to the GUI
 	if(dragging) {
 		if(pressed) {
