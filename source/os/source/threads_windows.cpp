@@ -104,6 +104,15 @@ void* _threadlocalPointer::get() {
 }
 
 unsigned getNumberOfProcessors() {
+	//Only the processors that this process may use (start /affinity)
+	DWORD_PTR allowed = 0, all = 0;
+	if(GetProcessAffinityMask(GetCurrentProcess(), &allowed, &all) && allowed != 0) {
+		unsigned count = 0;
+		for(; allowed != 0; allowed &= allowed - 1)
+			++count;
+		return count;
+	}
+
 	SYSTEM_INFO info;
 	GetSystemInfo(&info);
 	return info.dwNumberOfProcessors;

@@ -1,3 +1,4 @@
+#include "main/sync_clock.h"
 #include "main/test_runner.h"
 #include "main/tick.h"
 #include "main/input_handling.h"
@@ -400,6 +401,7 @@ void tickGlobal(bool hasScripts) {
 	double frame_s = frame_time - frameTime_s;
 	frameTime_s = frame_time;
 
+	double passed_s = frame_s;
 	if(frame_ms > 250 || frame_s > 0.25) {
 		frame_ms = 250;
 		frame_s = 0.25;
@@ -410,6 +412,8 @@ void tickGlobal(bool hasScripts) {
 	}
 	
 	frameLen_s = frame_s;
+	if(game_running)
+		sync_clock::frameTime(passed_s, frame_s);
 	frameLen_ms = frame_ms;
 
 	frames.push_back(realFrameLen);

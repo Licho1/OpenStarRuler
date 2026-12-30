@@ -1,3 +1,4 @@
+#include "main/sync_clock.h"
 #include "obj/lock.h"
 #include "obj/universe.h"
 #include "compat/misc.h"
@@ -180,6 +181,9 @@ bool updateLockGlobals(double time) {
 	lastLockGlobalUpdate = time;
 
 	if(lockQueue.size() + tickingLocks != 0) {
+		//The sync clock waits for a pass at this time, so do not mark it as started
+		if(sync_clock::enabled)
+			lastLockGlobalUpdate = prevUpdate;
 		lockGlobalLock.release();
 		lockQueueLock.release();
 		return true;
@@ -296,6 +300,7 @@ bool updateLockGlobals(double time) {
 	lockQueueLock.lock();
 	foreach(it, lockGroups)
 		lockQueue.push_back(*it);
+	sync_clock::objectsStarted(time);
 	lockQueueLock.release();
 	lockGlobalLock.release();
 	return true;
@@ -356,6 +361,12 @@ void tickLockMessages(LockGroup* lock, int limit) {
 		}
 		devices.scripts.server->threadedCallMutex.release();
 	}
+}
+
+//Whether some lock groups still have to tick for the current time
+bool objectPassRunning() {
+	threads::Lock lock(lockQueueLock);
+	return lockQueue.size() + tickingLocks != 0;
 }
 
 //Find a random lock group that's still queued up for ticking and tick it, or
