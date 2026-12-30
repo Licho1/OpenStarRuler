@@ -72,7 +72,20 @@ void makeDirectory(const std::string& path) {
 	CreateDirectory(path.c_str(),NULL);
 }
 
+static std::string profileRootOverride;
+
+void setProfileRoot(const std::string& path) {
+	profileRootOverride = path;
+	if(!profileRootOverride.empty()) {
+		char last = profileRootOverride.back();
+		if(last != '\\' && last != '/')
+			profileRootOverride += '\\';
+	}
+}
+
 std::string getProfileRoot() {
+	if(!profileRootOverride.empty())
+		return profileRootOverride;
 	TCHAR path[MAX_PATH], *profile_folder = "\\My Games\\Star Ruler 2\\";
 	SHGetFolderPath( NULL, CSIDL_MYDOCUMENTS, NULL, 0, path);
 	PathAppend(path, profile_folder);

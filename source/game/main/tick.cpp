@@ -1,3 +1,5 @@
+#include "main/sync_clock.h"
+#include "main/test_runner.h"
 #include "main/tick.h"
 #include "main/input_handling.h"
 #include "main/references.h"
@@ -399,6 +401,7 @@ void tickGlobal(bool hasScripts) {
 	double frame_s = frame_time - frameTime_s;
 	frameTime_s = frame_time;
 
+	double passed_s = frame_s;
 	if(frame_ms > 250 || frame_s > 0.25) {
 		frame_ms = 250;
 		frame_s = 0.25;
@@ -409,6 +412,8 @@ void tickGlobal(bool hasScripts) {
 	}
 	
 	frameLen_s = frame_s;
+	if(game_running)
+		sync_clock::frameTime(passed_s, frame_s);
 	frameLen_ms = frame_ms;
 
 	frames.push_back(realFrameLen);
@@ -759,6 +764,9 @@ void renderFrame(scripts::Manager* uiScript, scripts::Manager* renderScript) {
 		threads::sleep(1);
 	}
 
+	if(render)
+		test::onFrameRendered();
+
 	double render_end = devices.driver->getAccurateTime();
 	
 	devices.driver->swapBuffers(maxfps && *maxfps > 0 ? 1.0 / *maxfps : 0.0);
@@ -789,7 +797,7 @@ void tickGame() {
 	//General tick
 	tickGlobal();
 
-	if(devices.driver->getGameSpeed() > 0 && !devices.network->isClient) {
+	if(devices.driver->getGameSpeed() > 0 && !devices.network->isClient && !test::headless) {
 		autosaveTimer += realFrameLen;
 
 		auto* interval = devices.settings.engine.getSetting("dAutosaveMinutes");

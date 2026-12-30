@@ -182,6 +182,8 @@ SOURCES = \
 	main/profiler.cpp \
 	main/references.cpp \
 	main/tick.cpp \
+	main/sync_clock.cpp \
+	main/test_runner.cpp \
 	main/console.cpp \
 	main/save_load.cpp \
 	\

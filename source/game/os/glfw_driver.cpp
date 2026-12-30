@@ -1,3 +1,4 @@
+#include "main/sync_clock.h"
 #include "os/glfw_driver.h"
 #include "compat/misc.h"
 #include "compat/gl.h"
@@ -70,6 +71,7 @@ public:
 
 	bool mouseOver;
 	bool canLock, shouldLock;
+	bool hidden = false;
 
 	double frameTime, gameTime, gameSpeed;
 
@@ -121,7 +123,8 @@ public:
 		double waitTill = frameTime + minWait_s;
 		double curTime = getAccurateTime();
 
-		while(curTime < waitTill) {
+		//With the sync clock the speed depends only on the game itself
+		while(curTime < waitTill && !sync_clock::enabled) {
 			glfwPollEvents();
 			if(devices.cloud)
 				devices.cloud->update();
@@ -133,7 +136,10 @@ public:
 			double delta = curTime - frameTime;
 			if(delta > 0.5)
 				delta = 0.5;
-			gameTime += delta * gameSpeed;
+			if(sync_clock::enabled)
+				gameTime = sync_clock::advance(gameTime, delta, gameSpeed);
+			else
+				gameTime += delta * gameSpeed;
 		}
 
 		frameTime = curTime;
@@ -163,6 +169,16 @@ public:
 		glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
 		glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
 		glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, false);
+
+		hidden = data.hidden;
+		if(hidden) {
+			//Never shown, never focused, not in the taskbar
+			glfwWindowHint(GLFW_VISIBLE, GL_FALSE);
+			data.mode = WM_Window;
+		}
+		else {
+			glfwWindowHint(GLFW_VISIBLE, GL_TRUE);
+		}
 
 		GLFWmonitor* monitor = nullptr;
 		if(data.mode == WM_Fullscreen) {
@@ -208,7 +224,7 @@ public:
 
 		window = glfwCreateWindow(data.width, data.height, "Star Ruler 2", monitor, nullptr);
 
-		if(window == nullptr)
+		if(window == nullptr && !hidden)
 			window = glfwCreateWindow(1024,768, "Star Ruler 2 - Error Creating Window", nullptr, nullptr);
 
 		if(window == nullptr) {
@@ -234,8 +250,10 @@ public:
 		glfwSetCursorEnterCallback(window, trackMouseOver);
 
 #ifdef WIN_MODE
-		HICON hSmallIcon = (HICON) LoadImage ( 0, "sr2.ico", IMAGE_ICON, 32, 32, LR_LOADFROMFILE | LR_DEFAULTCOLOR );
-		SendMessage ( GetActiveWindow(), WM_SETICON, ICON_SMALL, (long)hSmallIcon );
+		if(!hidden) {
+			HICON hSmallIcon = (HICON) LoadImage ( 0, "sr2.ico", IMAGE_ICON, 32, 32, LR_LOADFROMFILE | LR_DEFAULTCOLOR );
+			SendMessage ( GetActiveWindow(), WM_SETICON, ICON_SMALL, (long)hSmallIcon );
+		}
 #endif
 	}
 
@@ -283,6 +301,8 @@ public:
 	}
 
 	void flashWindow() override {
+		if(hidden)
+			return;
 		glfwFlashWindow(window);
 	}
 	
@@ -291,6 +311,8 @@ public:
 	}
 
 	void setClipboard(const std::string& text) {
+		if(hidden)
+			return;
 		glfwSetClipboardString(window, text.c_str());
 	}
 
@@ -331,6 +353,8 @@ public:
 	}
 
 	void setMousePos(int x, int y) {
+		if(hidden)
+			return;
 		glfwSetCursorPos(window, x,y);
 	}
 
@@ -339,6 +363,8 @@ public:
 	}
 
 	void setCursorLocked(bool locked) {
+		if(hidden)
+			return;
 		if(canLock == locked)
 			return;
 		canLock = locked;
@@ -351,6 +377,8 @@ public:
 	}
 	
 	void setCursorShouldLock(bool locked) {
+		if(hidden)
+			return;
 		if(shouldLock == locked)
 			return;
 		shouldLock = locked;
@@ -425,6 +453,7 @@ public:
 		//Game time starts slightly ahead of render time
 		gameTime = time;
 		gameSpeed = 1;
+		sync_clock::reset(time);
 	}
 
 	double getGameTime() const {
@@ -456,7 +485,10 @@ public:
 	}
 
 	void closeWindow() {
+		if(!window)
+			return;
 		glfwDestroyWindow(window);
+		window = nullptr;
 	}
 };
 

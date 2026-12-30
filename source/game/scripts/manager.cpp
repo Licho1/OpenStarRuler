@@ -1,4 +1,5 @@
 
+#include "main/test_runner.h"
 #include "main/references.h"
 #include "main/input_handling.h"
 #include "main/logging.h"
@@ -536,7 +537,7 @@ void parseFile(Manager* man, File& fl, const std::string& filename, bool cacheFi
 				fl.priority_sync = priority;
 			}
 			else {
-				error("ERROR: In File %s:\n  Invalid priority directive '%s'.",
+				++test::scriptCompileErrors, error("ERROR: In File %s:\n  Invalid priority directive '%s'.",
 					filename.c_str(), type.c_str());
 			}
 
@@ -564,7 +565,7 @@ void parseFile(Manager* man, File& fl, const std::string& filename, bool cacheFi
 				}
 
 				if(!exists) {
-					error("ERROR: In File %s:\n  Could not find file '%s' to include.",
+					++test::scriptCompileErrors, error("ERROR: In File %s:\n  Could not find file '%s' to include.",
 						filename.c_str(), filePart.c_str());
 
 					foreach(it, man->includePaths) {
@@ -690,7 +691,7 @@ void importSymbol(Module& mod, Module& otherMod, const std::string& symbol) {
 				self->ImportGlobalFunction(setAcc);
 		}
 		else {
-			error("ERROR: %s: Cannot find '%s' to import from '%s'.",
+			++test::scriptCompileErrors, error("ERROR: %s: Cannot find '%s' to import from '%s'.",
 					mod.name.c_str(), symbol.c_str(), otherMod.name.c_str());
 		}
 	}
@@ -739,7 +740,7 @@ bool compileModule(Manager* man, Module& mod) {
 	foreach(it, mod.imports) {
 		auto f = man->modules.find(it->first);
 		if(f == man->modules.end()) {
-			error("ERROR: %s: Cannot find module '%s' to import from.", mod.name.c_str(), it->first.c_str());
+			++test::scriptCompileErrors, error("ERROR: %s: Cannot find module '%s' to import from.", mod.name.c_str(), it->first.c_str());
 			continue;
 		}
 
@@ -763,7 +764,7 @@ bool compileModule(Manager* man, Module& mod) {
 
 		//Check cyclic imports
 		if(impMod.compiling) {
-			error("ERROR: %s: Cannot import from module '%s', circular import.", mod.name.c_str(), it->first.c_str());
+			++test::scriptCompileErrors, error("ERROR: %s: Cannot import from module '%s', circular import.", mod.name.c_str(), it->first.c_str());
 
 			Module* cur = &mod;
 			std::string prefix;
@@ -871,7 +872,7 @@ bool compileModule(Manager* man, Module& mod) {
 	if(foundImports) {
 		code = mod.module->Build();
 		if(code != asSUCCESS) {
-			error("ERROR: Failed to build module '%s' in manager '%s' (code %d).",
+			++test::scriptCompileErrors, error("ERROR: Failed to build module '%s' in manager '%s' (code %d).",
 					mod.name.c_str(), manager_names[getManagerType(man)], code);
 			mod.module = nullptr;
 		}
@@ -945,7 +946,7 @@ bool compileModule(Manager* man, Module& mod) {
 						mod.funcExports.push_back(setAcc);
 				}
 				else {
-					error("ERROR: %s: Cannot find '%s' to export.",
+					++test::scriptCompileErrors, error("ERROR: %s: Cannot find '%s' to export.",
 							mod.name.c_str(), symbol.c_str());
 				}
 			}
@@ -954,7 +955,7 @@ bool compileModule(Manager* man, Module& mod) {
 		foreach(exp, mod.exportsFrom) {
 			auto f = man->modules.find(*exp);
 			if(f == man->modules.end()) {
-				error("ERROR: %s: Cannot find module '%s' to export from.",
+				++test::scriptCompileErrors, error("ERROR: %s: Cannot find module '%s' to export from.",
 						mod.name.c_str(), exp->c_str());
 			}
 
@@ -985,7 +986,7 @@ void bindImports(Manager* man, Module& mod) {
 
 		auto it = man->modules.find(sourcemod);
 		if(it == man->modules.end()) {
-			error("ERROR: '%s': Cannot import function '%s': module '%s' does not exist.",
+			++test::scriptCompileErrors, error("ERROR: '%s': Cannot import function '%s': module '%s' does not exist.",
 				tMod->GetName(), decl, sourcemod);
 			continue;
 		}
@@ -996,7 +997,7 @@ void bindImports(Manager* man, Module& mod) {
 		asIScriptFunction* func = sMod->GetFunctionByDecl(decl);
 
 		if(func == 0) {
-			error("ERROR: '%s': Cannot import function '%s' from module '%s': function does not exist.",
+			++test::scriptCompileErrors, error("ERROR: '%s': Cannot import function '%s' from module '%s': function does not exist.",
 				tMod->GetName(), decl, sourcemod);
 			continue;
 		}
