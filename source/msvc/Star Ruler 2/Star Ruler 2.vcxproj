@@ -170,6 +170,7 @@
     <ClCompile Include="..\..\game\main\references.cpp" />
     <ClCompile Include="..\..\game\main\save_load.cpp" />
     <ClCompile Include="..\..\game\main\tick.cpp" />
+    <ClCompile Include="..\..\game\main\sync_clock.cpp" />
     <ClCompile Include="..\..\game\main\test_runner.cpp" />
     <ClCompile Include="..\..\game\mods\mod_manager.cpp" />
     <ClCompile Include="..\..\game\network\network_manager.cpp" />
@@ -296,6 +297,7 @@
     <ClInclude Include="..\..\game\main\references.h" />
     <ClInclude Include="..\..\game\main\save_load.h" />
     <ClInclude Include="..\..\game\main\tick.h" />
+    <ClInclude Include="..\..\game\main\sync_clock.h" />
     <ClInclude Include="..\..\game\main\test_runner.h" />
     <ClInclude Include="..\..\game\main\version.h" />
     <ClInclude Include="..\..\game\memory\AllocOnlyPool.h" />

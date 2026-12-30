@@ -1,4 +1,5 @@
 #ifdef _MSC_VER
+#include "main/sync_clock.h"
 #include <Windows.h>
 #include <DbgHelp.h>
 #endif
@@ -788,6 +789,14 @@ int main(int argc, char** argv) {
 			if(argi < argc)
 				test::screenshotDir = getAbsolutePath(argv[argi]);
 		}
+		else if(arg == "sync-clock") {
+			sync_clock::enabled = true;
+			if(argi + 1 < argc && argv[argi+1][0] != '-')
+				sync_clock::step = toNumber<double>(argv[++argi]);
+		}
+		else if(arg == "clock-stats") {
+			sync_clock::stats = true;
+		}
 		else if(arg == "test-timeout") {
 			++argi;
 			if(argi < argc)
@@ -876,6 +885,11 @@ int main(int argc, char** argv) {
 				"                         1 = failed, 2 = no tests, 3 = timeout,\n"
 				"                         4 = script compile errors.\n"
 				"--test-screenshots [DIR] Folder for testScreenshot() images.\n"
+				"--sync-clock [STEP]      Headless: the game clock moves in fixed steps\n"
+				"                         (default 0.0625 s) and waits until everything\n"
+				"                         that is due has ticked. Test results then do not\n"
+				"                         depend on the load of the PC.\n"
+				"--clock-stats            Print the game time between ticks after the tests.\n"
 				"--test-timeout [SEC]     Real seconds one test may run (default 120).\n"
 				"--timeout [SEC]          Real seconds before a headless run is killed\n"
 				"                         (default 600, 0 = never).\n"

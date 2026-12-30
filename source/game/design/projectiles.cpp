@@ -1,3 +1,4 @@
+#include "main/sync_clock.h"
 #include "projectiles.h"
 #include "line3d.h"
 #include "main/references.h"
@@ -638,6 +639,7 @@ public:
 				fillProjectiles();
 			}
 
+			sync_clock::projectilesStarted(devices.driver->getGameTime(), source->empty());
 			if(!source->empty()) {
 				activeProjThreads.signal(4);
 				for(unsigned i = 0; i < 4; ++i)
@@ -703,6 +705,7 @@ void initProjectiles() {
 
 void stopProjectiles() {
 	EndProjectiles = true;
+	sync_clock::projectilesStopped();
 	while(ProjectilesActive)
 		threads::sleep(1);
 	activeProjThreads.wait(0);

@@ -1,3 +1,4 @@
+#include "main/sync_clock.h"
 #include "main/test_runner.h"
 #include "main/references.h"
 #include "main/logging.h"
@@ -210,6 +211,7 @@ static void finishRun() {
 	else
 		exitCode = EC_Passed;
 
+	sync_clock::printStats();
 	out(format("[TEST] SUMMARY passed=$1 failed=$2 compile_errors=$3 script_exceptions=$4 exit_code=$5",
 		passed, failed, (int)scriptCompileErrors, (int)scriptExceptions, exitCode));
 	if(tests.empty())

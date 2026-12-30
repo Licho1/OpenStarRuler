@@ -1,3 +1,4 @@
+#include "main/sync_clock.h"
 #include "os/glfw_driver.h"
 #include "compat/misc.h"
 #include "compat/gl.h"
@@ -122,7 +123,8 @@ public:
 		double waitTill = frameTime + minWait_s;
 		double curTime = getAccurateTime();
 
-		while(curTime < waitTill) {
+		//With the sync clock the speed depends only on the game itself
+		while(curTime < waitTill && !sync_clock::enabled) {
 			glfwPollEvents();
 			if(devices.cloud)
 				devices.cloud->update();
@@ -134,7 +136,10 @@ public:
 			double delta = curTime - frameTime;
 			if(delta > 0.5)
 				delta = 0.5;
-			gameTime += delta * gameSpeed;
+			if(sync_clock::enabled)
+				gameTime = sync_clock::advance(gameTime, delta * gameSpeed);
+			else
+				gameTime += delta * gameSpeed;
 		}
 
 		frameTime = curTime;
@@ -448,6 +453,7 @@ public:
 		//Game time starts slightly ahead of render time
 		gameTime = time;
 		gameSpeed = 1;
+		sync_clock::reset(time);
 	}
 
 	double getGameTime() const {

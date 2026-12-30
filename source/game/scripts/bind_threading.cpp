@@ -1,3 +1,4 @@
+#include "main/sync_clock.h"
 #include "scripts/binds.h"
 #include "threads.h"
 #include "util/refcount.h"
@@ -355,6 +356,8 @@ struct ScriptThread {
 
 	threads::atomic_int runThread;
 	bool wasError;
+	//Set for server threads: the game clock can wait for them
+	sync_clock::Participant* clockPart;
 
 	Manager* manager;
 	asIScriptEngine* engine;
@@ -419,6 +422,10 @@ struct ScriptThread {
 				++systemRefs;
 
 				wasError = false;
+				//Register before the thread starts, so the clock does not run ahead of it
+				if((!devices.scripts.client || engine != devices.scripts.client->engine)
+						&& (!devices.scripts.menu || engine != devices.scripts.menu->engine))
+					clockPart = sync_clock::add(func, devices.driver->getGameTime());
 				threads::createThread(runScriptThread, this);
 				return true;
 			}
@@ -431,16 +438,16 @@ struct ScriptThread {
 		return runThread != 0;
 	}
 
-	ScriptThread() : runThread(false), systemRefs(1), scriptRefs(1), gcFlag(false), engine(asGetActiveContext()->GetEngine()), function(0), object(0), wasError(false) {
+	ScriptThread() : runThread(false), systemRefs(1), scriptRefs(1), gcFlag(false), engine(asGetActiveContext()->GetEngine()), function(0), object(0), wasError(false), clockPart(nullptr) {
 		engine->NotifyGarbageCollectorOfNewObject(this, engine->GetTypeInfoByName("ScriptThread"));
 	}
 
-	ScriptThread(const std::string& func) : runThread(false), systemRefs(1), scriptRefs(1), gcFlag(false), engine(asGetActiveContext()->GetEngine()), function(0), object(0), wasError(false) {
+	ScriptThread(const std::string& func) : runThread(false), systemRefs(1), scriptRefs(1), gcFlag(false), engine(asGetActiveContext()->GetEngine()), function(0), object(0), wasError(false), clockPart(nullptr) {
 		engine->NotifyGarbageCollectorOfNewObject(this, engine->GetTypeInfoByName("ScriptThread"));
 		start(func);
 	}
 
-	ScriptThread(const std::string& func, void* pointer, int typeID) : runThread(false), systemRefs(1), scriptRefs(1), gcFlag(false), engine(asGetActiveContext()->GetEngine()), function(0), object(0), wasError(false) {
+	ScriptThread(const std::string& func, void* pointer, int typeID) : runThread(false), systemRefs(1), scriptRefs(1), gcFlag(false), engine(asGetActiveContext()->GetEngine()), function(0), object(0), wasError(false), clockPart(nullptr) {
 		engine->NotifyGarbageCollectorOfNewObject(this, engine->GetTypeInfoByName("ScriptThread"));
 		setScriptObject(pointer, typeID);
 		start(func);
@@ -544,12 +551,16 @@ threads::threadreturn threadcall runScriptThread(void* arg) {
 			thread.manager->markGCPossible();
 #endif
 			nextTime = curTime + delay;
+			if(thread.clockPart)
+				sync_clock::ran(thread.clockPart, curTime, delta, nextTime);
 		}
 
 		thread.manager->scriptThreadEnd();
 		//Sleep until 2ms before the next timer
 		if(devices.driver->getGameSpeed() < 0.01)
 			threads::idle();
+		else if(sync_clock::enabled && useGameTime)
+			threads::idle(); //The next step of the clock can come at any moment
 		else {
 			int sleepTime = (1000.0 * (nextTime - curTime)) - 2.0;
 			if(sleepTime < 0)
@@ -558,6 +569,10 @@ threads::threadreturn threadcall runScriptThread(void* arg) {
 		}
 	}
 
+	if(thread.clockPart) {
+		sync_clock::remove(thread.clockPart);
+		thread.clockPart = nullptr;
+	}
 	cleanupThread();
 	thread.manager->scriptThreadDestroy();
 	thread.systemDrop();
